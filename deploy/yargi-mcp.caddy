@@ -1,0 +1,29 @@
+# yargi-mcp — https://yargi.sectordash.net  (SectorDash AI ajanının hukuk araştırma MCP'si; /opt/yargi-mcp)
+# Sunucuda: /opt/edge/sites/yargi-mcp.caddy  (kaynak: github.com/MYounesDev/yargi-mcp → deploy/yargi-mcp.caddy)
+#   /mcp, /mcp/*  -> yargi-mcp:8000  (Bearer token uygulama katmanında: auth_app.py)
+#   /health       -> yargi-mcp:8000  (açık)
+#   diğer         -> 404
+# MCP Streamable HTTP yanıtları SSE olabilir → tamponlama yok, `encode` yok.
+yargi.sectordash.net {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	@mcp path /mcp /mcp/* /health
+	handle @mcp {
+		reverse_proxy yargi-mcp:8000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		respond "Not Found" 404
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

@@ -1,0 +1,46 @@
+# =============================================================================
+# yargi-mcp — Türk hukuk veritabanları MCP sunucusu (SectorDash AI ajanının karar araştırması)
+#
+# Sunucuda: /opt/yargi-mcp/   (compose proje adı: yargi-mcp — Nocta/9router yığınlarından bağımsız)
+#   ├── src/                  ← github.com/MYounesDev/yargi-mcp (dal: yerel) klonu; image buradan build edilir
+#   ├── docker-compose.yml    ← bu dosya
+#   ├── auth_app.py           ← Bearer token kapısı (container'a salt-okunur bağlanır)
+#   ├── .env                  ← MCP_AUTH_TOKEN (SIR, chmod 600, git'e girmez)
+#   └── update.sh             ← fork'tan son kodu çek + yeniden build + yeniden başlat
+#
+# Yayın: ortak edge proxy (/opt/edge) → https://yargi.sectordash.net/mcp
+#   - 80/443'ü yalnız edge açar; bu servis `ports:` AÇMAZ, dış `edge` ağına katılır.
+#   - Site dosyası: /opt/edge/sites/yargi-mcp.caddy (kaynak: deploy/yargi-mcp.caddy)
+#
+# Sunucu RAM'i ~3.8 GB ve başka projeler çalışıyor → mem_limit + cpus ile sınırlı.
+# ⚠️ `down -v` YAPMA: yargi_veri = indirilmiş karar metinleri önbelleği (SQLite).
+# =============================================================================
+name: yargi-mcp
+
+services:
+  yargi-mcp:
+    build:
+      context: ./src
+    image: yargi-mcp:latest
+    container_name: yargi-mcp
+    restart: unless-stopped
+    command: ["uvicorn", "auth_app:app", "--host", "0.0.0.0", "--port", "8000"]
+    env_file: .env
+    environment:
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./auth_app.py:/app/auth_app.py:ro
+      - yargi_veri:/app/veri
+    networks: [edge]
+    mem_limit: 768m
+    cpus: 1.0
+    logging:
+      driver: json-file
+      options: { max-size: "20m", max-file: "5" }
+
+networks:
+  edge:
+    external: true
+
+volumes:
+  yargi_veri:
